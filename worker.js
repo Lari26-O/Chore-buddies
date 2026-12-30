@@ -68,13 +68,17 @@ export class Accounts {
   }
 }
 
+// The app on GitHub (lari26-o.github.io) may use these accounts too.
+const corsOK = o => o === 'https://lari26-o.github.io' || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(o || '');
+const withCors = (res, origin) => { if (!corsOK(origin)) return res; const r = new Response(res.body, res); r.headers.set('access-control-allow-origin', origin); r.headers.set('vary', 'origin'); return r; };
+
 export default {
   async fetch(req, env){
-    const url = new URL(req.url);
+    const url = new URL(req.url), origin = req.headers.get('origin');
     if (url.pathname.startsWith('/api/')){
-      if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsOK(origin) ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '86400', vary: 'origin' } : {} });
       const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('families'));
-      return stub.fetch(req);
+      return withCors(await stub.fetch(req), origin);
     }
     return env.ASSETS.fetch(req);
   }
